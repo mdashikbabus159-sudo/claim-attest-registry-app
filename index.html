@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClaimAttestRegistry — bonded AI-judged claim attestation</title>
+<link rel="icon" href="logo.png">
+<style>
+:root{--bg:#0a1414;--card:#122222;--ink:#ecfff8;--mut:#9fc4b8;--acc:#0fbfa8;--line:#23403c}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+header{display:flex;gap:16px;align-items:center}header img{width:64px;height:64px;border-radius:14px}
+h1{margin:0;font-size:30px}.sub{color:var(--mut);margin-top:6px;line-height:1.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h2{margin:0 0 12px;font-size:18px}label{display:block;color:var(--mut);font-size:13px;margin:12px 0 5px}
+input,textarea,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b1a1a;color:var(--ink)}
+button{background:var(--acc);color:#04231e;border:0;padding:11px 16px;border-radius:10px;cursor:pointer;font-weight:700;margin:8px 8px 0 0}
+button:disabled{opacity:.4;cursor:not-allowed}button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;background:#1b3532;font-size:13px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.step{padding:6px 10px;border:1px solid var(--line);border-radius:999px;color:var(--mut);font-size:13px}.step.on{background:var(--acc);color:#04231e;border-color:var(--acc)}
+#log{background:#071211;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:150px;font-family:ui-monospace,monospace;font-size:13px;white-space:pre-wrap}
+a{color:#7fe8d8}small{color:var(--mut);line-height:1.5}
+</style></head><body><div class="wrap">
+<header><img src="logo.png" alt="ClaimAttestRegistry logo"><div>
+<h1>ClaimAttestRegistry</h1>
+<div class="sub">Bonded claim attestation: stake GEN on a factual claim, challengers counter-bond, GenLayer validators fetch both evidence pages and judge by consensus.</div>
+<div class="sub" id="rpc">Studionet RPC: checking…</div>
+</div></header>
+
+<div class="grid">
+<section class="card"><h2>Interactive lifecycle demo</h2>
+<div class="steps" id="steps"></div>
+<div>State: <span class="badge" id="state">EMPTY</span> &nbsp; Bonds held: <b id="bonds">0 GEN</b></div>
+<label>Claim</label><textarea id="claim" rows="2">The Eiffel Tower is located in Paris, France.</textarea>
+<label>Evidence URL</label><input id="evidence" value="https://en.wikipedia.org/wiki/Eiffel_Tower">
+<label>Bond (GEN)</label><input id="bond" type="number" value="5" min="1">
+<label>Jury outcome (simulated)</label><select id="verdict"><option>SUPPORTED</option><option>REFUTED</option><option>INCONCLUSIVE</option></select>
+<div>
+<button id="register">1. Register claim + bond</button>
+<button id="challenge" disabled>2. Challenge + bond</button>
+<button id="jury" disabled>3. Run AI jury</button>
+<button id="appeal" disabled>4. Appeal (loser)</button>
+<button id="expire" disabled>Expire unchallenged</button>
+<button class="ghost" id="reset">Reset</button>
+</div>
+<small>This simulator mirrors the on-chain state machine. On-chain: payable <code>register_claim</code> → anyone else <code>challenge_claim</code> with matching bond + counter-evidence → <code>resolve_claim</code>: validators fetch both evidence pages, LLM jury decides SUPPORTED / REFUTED / INCONCLUSIVE under verdict-label consensus → loser may appeal once with extra bond for a fresh jury → FINAL settlement. Unchallenged claims expire to ATTESTED with bond returned.</small>
+</section>
+
+<section class="card"><h2>Contract log</h2><div id="log"></div>
+<h2 style="margin-top:18px">Verify on-chain</h2>
+<p><small>Contract (Studionet, chain 61999):<br>
+<a href="https://explorer-studio.genlayer.com/address/0x7890BA8E8f3a77bBCA8B80fAdCbD89130f672ff3">0x7890BA8E8f3a77bBCA8B80fAdCbD89130f672ff3</a><br><br>
+Live-tested jury verdict SUPPORTED:<br>
+<a href="https://explorer-studio.genlayer.com/tx/0x1b545a54deb4fd3a28e19ca649ee8ca1c12afec3a7e87a9b9fa1948561dac85d">resolve transaction</a><br><br>
+Appeal upheld → FINAL settlement:<br>
+<a href="https://explorer-studio.genlayer.com/tx/0x05f49e8721117be1c05509941f7a342fa2277bb82754973777c47c86c216eff5">appeal transaction</a><br><br>
+Contract source, tests &amp; live-test script:<br>
+<a href="https://github.com/mdashikbabus159-sudo/genlayer-claim-attest-registry">github.com/mdashikbabus159-sudo/genlayer-claim-attest-registry</a><br><br>
+This app repo:<br>
+<a href="https://github.com/mdashikbabus159-sudo/claim-attest-registry-app">github.com/mdashikbabus159-sudo/claim-attest-registry-app</a>
+</small></p></section>
+</div>
+
+<section class="card" style="margin-top:16px"><h2>How it works</h2>
+<p><small>Anyone registers a claim with a public evidence URL and a GEN bond; anyone else challenges with counter-evidence and a matching bond.
+Validators fetch both evidence pages and an LLM jury decides SUPPORTED, REFUTED or INCONCLUSIVE, agreeing only on the verdict label under consensus, rationale stored on-chain.
+The loser may appeal once with an extra bond for a fresh jury; winner takes the bonds, inconclusive refunds each side, unchallenged claims expire into ATTESTED attestations with bond returned.
+Per-address reputation counters track claim outcomes. Claim text and fetched pages are untrusted data: prompt-injection guard, https validation, length caps, strict verdict labels validated in-contract.</small></p>
+</section>
+</div>
+<script>
+const $=id=>document.getElementById(id);let stage=0,bond=0,appealed=false;
+const names=["Register","Challenge","Jury","Appeal/Final"];
+function render(){$("steps").innerHTML=names.map((n,i)=>`<span class="step ${i<stage?'on':''}">${n}</span>`).join("");}
+function log(m){$("log").textContent+=m+"\n";}
+function setState(s,b){$("state").textContent=s;if(b!==undefined)$("bonds").textContent=b+" GEN";render();}
+$("register").onclick=()=>{bond=+$("bond").value;stage=1;setState("OPEN (challenge window)",bond);log(`register_claim("${$("claim").value}") bond ${bond} GEN, evidence ${$("evidence").value}`);$("register").disabled=true;$("challenge").disabled=false;$("expire").disabled=false;};
+$("challenge").onclick=()=>{stage=2;setState("CHALLENGED",bond*2);log("challenge_claim: matching bond + counter-evidence posted.");$("challenge").disabled=true;$("expire").disabled=true;$("jury").disabled=false;};
+function settle(v,final){
+ if(v==="INCONCLUSIVE"){setState(final?"FINAL — bonds refunded":"INCONCLUSIVE — bonds refunded",0);log("Verdict INCONCLUSIVE — each side refunded.");}
+ else{setState((final?"FINAL — ":"")+v+" — winner takes bonds",0);log(`Verdict ${v} — winner takes ${bond*2} GEN in bonds.`);}
+ $("jury").disabled=true;$("appeal").disabled=!final&&v!=="INCONCLUSIVE";}
+$("jury").onclick=()=>{stage=appealed?4:3;log("resolve_claim: validators fetch both evidence pages, LLM jury…");settle($("verdict").value,appealed);render();};
+$("appeal").onclick=()=>{appealed=true;log("Loser appealed with extra bond — fresh jury.");$("appeal").disabled=true;$("jury").disabled=false;};
+$("expire").onclick=()=>{stage=4;setState("ATTESTED — bond returned",0);log("Challenge window expired unchallenged → ATTESTED, bond returned.");$("challenge").disabled=true;$("expire").disabled=true;render();};
+$("reset").onclick=()=>location.reload();
+render();log("Ready. Register a bonded claim to begin.");
+fetch("https://studio.genlayer.com/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"eth_blockNumber",params:[]})})
+.then(r=>r.json()).then(j=>{$("rpc").textContent="Studionet RPC: live · block "+parseInt(j.result,16);})
+.catch(()=>{$("rpc").textContent="Studionet RPC: unavailable from browser (contract links below still verify on-chain state).";});
+</script></body></html>
